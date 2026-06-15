@@ -1,0 +1,13 @@
+# Decrypted output. Never commit these files.
+.decrypted/
+
+# SOPS/age private identities must never enter Git.
+keys.txt
+*.agekey
+
+# Editor and operating-system files.
+.DS_Store
+.idea/
+.vscode/
+*~
+

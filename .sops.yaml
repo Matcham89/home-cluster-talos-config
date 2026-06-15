@@ -1,0 +1,4 @@
+creation_rules:
+  - path_regex: ^config/.*\.sops\.yaml$
+    age: age1jpjljdr54z2929pj587e2tl64cvfz67dugx4df0t93y96fnqx4uq7e8qvg
+    encrypted_regex: '^(token|bootstraptoken|secret|secretboxencryptionsecret|secretboxEncryptionSecret|id|crt|key|ca|certificate-authority-data|client-certificate-data|client-key-data)$'

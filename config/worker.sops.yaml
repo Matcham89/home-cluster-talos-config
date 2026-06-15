@@ -1,0 +1,90 @@
+version: v1alpha1
+debug: false
+persist: true
+machine:
+    type: worker
+    token: ENC[AES256_GCM,data:XHfUcNd3ffd0vSvTB10yjZ1QLfvf9Mc=,iv:1qyeXVYbYy0gxu4JhgRIL8ZMzANCdbwTBkG+hJigAwI=,tag:rzgRAcpWc6jU7KyzkGOlig==,type:str]
+    ca:
+        crt: ENC[AES256_GCM,data:feGUVLTuYsKAJ1WjuGtG/MV3inaSw8JfsLEM3wW2Ww6L9QgX/RFn0MvmRtX/hl8owbGaP50ZC44SESQuetI8669f9RKSMQl1om+ScJOYwgvqlwRUBiOH+7Ec+PoHECWaESIRfHsT1puXffhulx8ACX6nsBRzuoort9vTqOncuLJ/ZhC5dBOPBK79W/UNZOeITXW2vnfoH1kgLJcUEM+bb/+7IY8PB64fYqfvi2s36MMEcpm4VWDmtsgW+7t9ozGo76D/5LDFQP1WeeH94orKnmd+pYxMBF/QpD1s58HYJWx/BNl/7A5UYK66t4kJVJQQu+g/0KhDZMxKJOamuQoJVl9Yw59nH/fy3Fviv0GvCGBzOTeoz4Cm16UgUlpfUUxYGKSM2S4k6AJlY2vVBR8fibYh+tJFvh50yWvJf4Ky+rcVoEL4lEKfSeK9HNCW0lcLywNcpM/EkLazUh/p+ZqcoYaD/yb9+g0mD+9Dk61CLCVJknOuGWMImsWVLX4W6+/j5LTHxq1TkF8Y3XPowTORW7uABhQdAAOEmeRcRwvssTKUaG0SOId2foxJMstWsjwYemF/DDz4Jdd/HWm5v5Neu/uLGvq7bHfTk199c4coZFQzMBuALSuH95gOOjOfe8GaJLpKtnA11ioVndYD2ZLYE1UFDL//y4b9w5gLcaf5fXCkZNhl1gccRVfalf9WPRK/ta2xNB6B8biTD3whepTJPbNwS53v9jBddIv3ovA8WQw5+9TDeqfFJG0YyRMeuG44QYss5M3bldxe4B+YGHPL6KT9Kqy6epUVf2AUTdPKQH3CdrqrQ96ZRhu7qNlmRoexjXriT1Y4nuwiKJEwJI9ayNoSJ8y4Nb16KcobbEh0oYXWRmr6,iv:9Y+4/h39AXHiqAETt6VCaEkx3TOqCk6dKLG/i1CytIU=,tag:kmxO1uwlcIx0MKLyr7cJ2Q==,type:str]
+        key: ""
+    certSANs: []
+    kubelet:
+        image: ghcr.io/siderolabs/kubelet:v1.34.1
+        defaultRuntimeSeccompProfileEnabled: true
+        disableManifestsDirectory: true
+    # --- NETWORK CONFIGURATION ---
+    network:
+        hostname: worker-03
+        interfaces:
+            - interface: enp1s0f0
+              dhcp: false
+              addresses:
+                - 192.168.1.193/24
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 192.168.1.254
+        nameservers:
+            - 8.8.8.8
+            - 1.1.1.1
+            - 8.8.4.4
+            - 1.0.0.1
+    # --- SYSCTLS ---
+    sysctls:
+        net.ipv6.conf.enp1s0f0.accept_ra: "0"
+        net.ipv6.conf.enp1s0f0.autoconf: "0"
+    # --- INSTALL CONFIGURATION ---
+    install:
+        disk: /dev/sda
+        image: ghcr.io/siderolabs/installer:v1.11.5
+        wipe: false
+    # --- REGISTRIES ---
+    registries: {}
+    # --- FEATURES ---
+    features:
+        rbac: true
+        stableHostname: true
+        apidCheckExtKeyUsage: true
+        diskQuotaSupport: true
+        kubePrism:
+            enabled: true
+            port: 7445
+        hostDNS:
+            enabled: true
+            forwardKubeDNSToHost: true
+cluster:
+    id: ENC[AES256_GCM,data:ZJnvP2bpwwmfcGAz3h2OSLGQuDGkOF9yLv0aJ3J9y8266OQW1IqbdeaXyCo=,iv:IGoIs9BWivh+xA/7Vbd7duEESdRM8YO9WhxQrIWG0QQ=,tag:D1Xe3r9kj07DxLpklqzcLQ==,type:str]
+    secret: ENC[AES256_GCM,data:Zshv6ELalwPiqJM6M5HqXIct+nrebShGsRDAU2ZZmDGcXw5iz64XlwSljnk=,iv:HiJ2AftEA241xfR8RhedBxGnQskN58VNJmdtfvmlUjc=,tag:l2CTMFpvIf1nYWUB8FsAkg==,type:str]
+    controlPlane:
+        endpoint: https://192.168.1.180:6443
+    clusterName: talos-homelab
+    network:
+        dnsDomain: cluster.local
+        podSubnets:
+            - 10.244.0.0/16
+        serviceSubnets:
+            - 10.96.0.0/12
+    token: ENC[AES256_GCM,data:Js4CxE6v4Azuqw+f2dbYcm7pgfzfPYo=,iv:DFyVO8VaE/JbKt/sFN1SLX/IDFeYJSfeM9vV6shTdTY=,tag:Otu3Pahq4XTEqExUCBRnTA==,type:str]
+    ca:
+        crt: ENC[AES256_GCM,data:nHvcDsvQvQvnv7HVYro2kp8FDbD3EGkkw71eGGbera/juEr35RgPHGIdaRHsbTdqcC885fBLVVpRTrFxA9aeMaeW15hIKNgS6cr2k1tHbFhVj63LvLIJmjG0jwkcqiL4pI0nvwG5rz8+4mT+HxzI71b35nxX+IjZvNoIxRoBsLkKQYBIvi1xYv5MBAEBqHJv8RBqUt1eBH6DB2gr5y/sq2X3m0694nL1qAzbpD1q9mOiINfS3Gto0jhL18SdcLCa9JSt9euYsPMPBhjIQOisAG7SGK9oCHwFhwt3vFmHil9RCRvyUmlV2obDGwkwsLJTyFyAUy+6d1vzbHctKKYmMXSixNlYRHkC+UeisjSsQf8vzsFfuCIgG0ECstdXoeS4yR7EErraqu/ycxYiiXPJbcz/APVFNKO9R+yGUevaOT0hANVCqitFxrA6zJGj6NnZMhIU6iBpuerUTyBYGPIjUVsxM/RDj4RPSfPWWMDIsAJt/EX9+4SwxkV4vNbl1r2dRQKInTmixaEMc1dMGOfNHvb/UI6Rs8w03MSmjeC9qf73O7Bjf4UAdkSyCKnhRCpDst5YYgw7n7PLpU0xcJWyFP3T0kkbQB/XmNC0Tr8QI6DLjJ89u60AgnMNnwY+fliF4wfslvYTSCIHEmCjH/VLdjy2sslAyIXnLdq2MY5b6qEUBAGH/r5HK1U7nPKEVZSs9yHpAgnwzMdOwanMk7ZcGpxLfXwriCdkGIqT1g62rtQm/N398wM5L0kimgqvnPyBQh2Vxif8Sf+CNN3kiPVRhoVFsx5JDbUeoj+wb6TOuJFvKioKD8bDsQOAbI8baF+Bmb+Kp+asiG7SYmMGqIdIRvmJxvlSqenXf2IBFD8RgIE2tX19IbTa5MKAMYgwWvDngE4MNGWoD2ZUxWISNmKYfp7RiETobWF6gzwAg++53ACGg1Da38gs0CoA3SUHiJBpznmYw1MWIuRDnXN1Bd+IQmXb096dIZyw2+bxWh3w3EsqWL1uSGJC4g6AeeYntInIcui5gX0Nsj86+Vc50JUsjnVSbm3Q1zHNb6Oi8w==,iv:rpxInW91Ae+WG+1xBhh2HdLhH8PX3gGACzAK1va/2Vo=,tag:mILvalojfXFW4yzpCCgryg==,type:str]
+        key: ""
+    discovery:
+        enabled: true
+        registries:
+            kubernetes:
+                disabled: true
+            service: {}
+sops:
+    age:
+        - recipient: age1jpjljdr54z2929pj587e2tl64cvfz67dugx4df0t93y96fnqx4uq7e8qvg
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBiZFZ1by8wMlBhc3VFd1V4
+            NVUvOTg0ZlJWT09Na29vOXo4ZkFpaE42bFdBCi8rbk05bXZUNFVNeFZ5a2l1RWNp
+            ZE4ycG0zSGRQRFdkbG04U1VuRUovK2MKLS0tIGYwcGFtY1FLVG5BVXRoQVphdDZ2
+            b0o2ajB5UGIyUFN1UDJxOVlYaDBGcEUKF6fV4w56rr2wknlQwZ/UHo8afgC9k7Ym
+            //0H3R0p0JcWUMehTbjdMUsWZ+fI48SrKTIoDZbOYZccmf/jaLGPXA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-06-15T16:22:05Z"
+    mac: ENC[AES256_GCM,data:ra02MPnYtLc4Equf2ThkVu/K1qURwurTCrtK95BRN0XuqKK+lmge1rRdxWTF5m7th/a8rxluapbTBZjSkaVkFVPa2pmtiiIdzuq6faH5prgGMKngXaEVTKP1TuBttlgRo2AXefwSLC9Vynv3nybo+bPuByE5LOGoT7yCfKyGC1E=,iv:rVphrTpBVNyv34bedS/dRPIECCAEgcsEP/d4BsG++mU=,tag:mIdyKSlXNOPSCiPu1wuSCg==,type:str]
+    encrypted_regex: ^(token|bootstraptoken|secret|secretboxencryptionsecret|secretboxEncryptionSecret|id|crt|key|ca|certificate-authority-data|client-certificate-data|client-key-data)$
+    version: 3.12.2

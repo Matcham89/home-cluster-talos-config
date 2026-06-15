@@ -1,6 +1,18 @@
 # Decrypted output. Never commit these files.
 .decrypted/
 
+# Live machine-config captures used as the dry-run reference. These contain the
+# cluster PKI in plaintext - never commit them.
+ref/
+
+# talhelper-generated JSON schema (regenerate with `talhelper genschema`).
+talconfig.json
+
+# Plaintext talhelper secret. Only the SOPS-encrypted talsecret.sops.yaml is
+# committed; the plaintext form must never enter Git.
+talsecret.yaml
+talsecret.yml
+
 # SOPS/age private identities must never enter Git.
 keys.txt
 *.agekey

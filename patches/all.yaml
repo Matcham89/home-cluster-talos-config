@@ -1,0 +1,31 @@
+# Applied to every node. Mirrors the features/discovery/kubelet settings that
+# are live on the cluster but are not talhelper defaults.
+machine:
+  features:
+    rbac: true
+    # stableHostname is set by talhelper by default; do not duplicate it here.
+    apidCheckExtKeyUsage: true
+    diskQuotaSupport: true
+    kubePrism:
+      enabled: true
+      port: 7445
+    hostDNS:
+      enabled: true
+      forwardKubeDNSToHost: true
+  kubelet:
+    defaultRuntimeSeccompProfileEnabled: true
+    disableManifestsDirectory: true
+  install:
+    # Pin to the installer image currently recorded on every live node
+    # (captured via `talosctl get mc`). The install image only takes effect on
+    # install/upgrade, never on a config apply, but matching live keeps the
+    # genconfig output drift-free. Bump this in lockstep with talosVersion when
+    # you intentionally upgrade.
+    image: ghcr.io/siderolabs/installer:v1.11.5
+cluster:
+  discovery:
+    enabled: true
+    registries:
+      kubernetes:
+        disabled: true
+      service: {}

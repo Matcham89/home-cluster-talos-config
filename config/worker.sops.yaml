@@ -32,6 +32,7 @@ machine:
     sysctls:
         net.ipv6.conf.enp1s0f0.accept_ra: "0"
         net.ipv6.conf.enp1s0f0.autoconf: "0"
+        user.max_user_namespaces: "65536"
     # --- INSTALL CONFIGURATION ---
     install:
         disk: /dev/sda
@@ -75,8 +76,7 @@ cluster:
             service: {}
 sops:
     age:
-        - recipient: age1jpjljdr54z2929pj587e2tl64cvfz67dugx4df0t93y96fnqx4uq7e8qvg
-          enc: |
+        - enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
             YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBiZFZ1by8wMlBhc3VFd1V4
             NVUvOTg0ZlJWT09Na29vOXo4ZkFpaE42bFdBCi8rbk05bXZUNFVNeFZ5a2l1RWNp
@@ -84,7 +84,8 @@ sops:
             b0o2ajB5UGIyUFN1UDJxOVlYaDBGcEUKF6fV4w56rr2wknlQwZ/UHo8afgC9k7Ym
             //0H3R0p0JcWUMehTbjdMUsWZ+fI48SrKTIoDZbOYZccmf/jaLGPXA==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-06-15T16:22:05Z"
-    mac: ENC[AES256_GCM,data:ra02MPnYtLc4Equf2ThkVu/K1qURwurTCrtK95BRN0XuqKK+lmge1rRdxWTF5m7th/a8rxluapbTBZjSkaVkFVPa2pmtiiIdzuq6faH5prgGMKngXaEVTKP1TuBttlgRo2AXefwSLC9Vynv3nybo+bPuByE5LOGoT7yCfKyGC1E=,iv:rVphrTpBVNyv34bedS/dRPIECCAEgcsEP/d4BsG++mU=,tag:mIdyKSlXNOPSCiPu1wuSCg==,type:str]
+          recipient: age1jpjljdr54z2929pj587e2tl64cvfz67dugx4df0t93y96fnqx4uq7e8qvg
     encrypted_regex: ^(token|bootstraptoken|secret|secretboxencryptionsecret|secretboxEncryptionSecret|id|crt|key|ca|certificate-authority-data|client-certificate-data|client-key-data)$
+    lastmodified: "2026-06-15T17:18:16Z"
+    mac: ENC[AES256_GCM,data:It0CvgR57qN7dGwQUCDcSH9nMhZLMQmYpI9rsUCsZN2Y4DB7I900EGKVyuVlY/T3UAHuDo3PqDLooafcDC0Geh/6elEzptTbFakPg2bCjeUG8mGj189NCTGzLaVJuWkGWEkORfFFUfmfFBPJgfGVVqlKMgPKrEeuzPG+rWWrFx4=,iv:B1vHOE+QX11+X+aIgS7LjhsjniTPSGiAb6RuKpf72ck=,tag:WtPhvjvrqdDv9sQl59kgDQ==,type:str]
     version: 3.12.2

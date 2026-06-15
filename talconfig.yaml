@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=./talconfig.json
+#
+# talhelper declarative source of truth for the talos-homelab cluster.
+# Secrets/PKI are reused from the existing cluster (see talsecret.sops.yaml) -
+# they are NEVER regenerated, doing so would break the running cluster.
+#
+# Workflow: see README.md. Generate with `talhelper genconfig`, verify each
+# node with a `--dry-run` apply against `-e 192.168.1.180`, then apply only
+# after a clean (sysctl-only) diff and explicit approval.
+
+clusterName: talos-homelab
+endpoint: https://192.168.1.180:6443
+
+# Pinned to the live cluster. The install image is the one currently recorded
+# on every live node (captured via `talosctl get mc`); talosVersion/k8s match
+# the running control plane (Talos v1.12.2, kubelet v1.35.0).
+talosVersion: v1.12.2
+kubernetesVersion: v1.35.0
+
+clusterPodNets:
+  - 10.244.0.0/16
+clusterSvcNets:
+  - 10.96.0.0/12
+
+# The VIP is a cert SAN on the live apiServer certificate.
+additionalApiServerCertSans:
+  - 192.168.1.180
+
+# Control-plane nodes carry the exclude-from-external-load-balancers label live.
+controlPlane:
+  nodeLabels:
+    node.kubernetes.io/exclude-from-external-load-balancers: ""
+  patches:
+    - "@./patches/controlplane.yaml"
+
+worker:
+  # Workers run gVisor (substrate/kagent actor sandboxes) and need extra user
+  # namespaces. These sysctls are already live on all workers (applied with
+  # `talosctl patch mc --mode=no-reboot`); captured here so a reinstall keeps them.
+  patches:
+    - "@./patches/worker.yaml"
+
+nodes:
+  - hostname: control-01
+    ipAddress: 192.168.1.181
+    controlPlane: true
+    installDisk: /dev/sda
+    talosImageURL: ghcr.io/siderolabs/installer
+    networkInterfaces:
+      - interface: enp1s0f0
+        dhcp: false
+        addresses:
+          - 192.168.1.181/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+        vip:
+          ip: 192.168.1.180
+
+  - hostname: control-02
+    ipAddress: 192.168.1.182
+    controlPlane: true
+    installDisk: /dev/nvme0n1
+    talosImageURL: ghcr.io/siderolabs/installer
+    networkInterfaces:
+      - interface: enp1s0f0
+        dhcp: false
+        addresses:
+          - 192.168.1.182/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+        vip:
+          ip: 192.168.1.180
+
+  - hostname: control-03
+    ipAddress: 192.168.1.183
+    controlPlane: true
+    installDisk: /dev/nvme0n1
+    talosImageURL: ghcr.io/siderolabs/installer
+    networkInterfaces:
+      - interface: enp1s0f0
+        dhcp: false
+        addresses:
+          - 192.168.1.183/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+        vip:
+          ip: 192.168.1.180
+
+  - hostname: worker-01
+    ipAddress: 192.168.1.191
+    controlPlane: false
+    installDisk: /dev/sda
+    talosImageURL: ghcr.io/siderolabs/installer
+    nameservers:
+      - 8.8.8.8
+      - 1.1.1.1
+      - 8.8.4.4
+      - 1.0.0.1
+    networkInterfaces:
+      - interface: enp1s0f0
+        dhcp: false
+        addresses:
+          - 192.168.1.191/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+
+  - hostname: worker-02
+    ipAddress: 192.168.1.192
+    controlPlane: false
+    installDisk: /dev/sda
+    talosImageURL: ghcr.io/siderolabs/installer
+    nameservers:
+      - 8.8.8.8
+      - 1.1.1.1
+      - 8.8.4.4
+      - 1.0.0.1
+    networkInterfaces:
+      - interface: enp1s0f0
+        dhcp: false
+        addresses:
+          - 192.168.1.192/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+
+  - hostname: worker-03
+    ipAddress: 192.168.1.193
+    controlPlane: false
+    installDisk: /dev/sda
+    talosImageURL: ghcr.io/siderolabs/installer
+    nameservers:
+      - 8.8.8.8
+      - 1.1.1.1
+      - 8.8.4.4
+      - 1.0.0.1
+    networkInterfaces:
+      - interface: enp1s0f0
+        dhcp: false
+        addresses:
+          - 192.168.1.193/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+
+# Cluster-wide config present live but not a talhelper default.
+patches:
+  - "@./patches/all.yaml"

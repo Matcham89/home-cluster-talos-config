@@ -5,7 +5,10 @@ set -euo pipefail
 sensitive_key='^(token|bootstraptoken|secret|secretboxencryptionsecret|secretboxEncryptionSecret|id|crt|key|ca|certificate-authority-data|client-certificate-data|client-key-data)$'
 failed=0
 
-for file in config/*.sops.yaml; do
+# Audit every committed SOPS file: the legacy/full configs under config/ and
+# the talhelper cluster secret at the repo root.
+shopt -s nullglob
+for file in config/*.sops.yaml talsecret.sops.yaml; do
     while IFS=$'\t' read -r path value; do
         key="${path##*.}"
 

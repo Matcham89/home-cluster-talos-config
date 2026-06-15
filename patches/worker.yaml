@@ -1,0 +1,10 @@
+# Worker-only sysctls. All three are already live on the workers (applied with
+# `talosctl patch mc --mode=no-reboot`); declared here so a reinstall keeps them.
+#   - user.max_user_namespaces: required so gVisor (substrate/kagent actor
+#     sandboxes) can create user namespaces.
+#   - net.ipv6.conf.enp1s0f0.* : disable IPv6 RA/autoconf on the data NIC.
+machine:
+  sysctls:
+    net.ipv6.conf.enp1s0f0.accept_ra: "0"
+    net.ipv6.conf.enp1s0f0.autoconf: "0"
+    user.max_user_namespaces: "65536"

@@ -1,4 +1,12 @@
 creation_rules:
+  # Legacy full machine-config snapshots (deprecated, see README) and other
+  # encrypted material under config/.
   - path_regex: ^config/.*\.sops\.yaml$
     age: age1jpjljdr54z2929pj587e2tl64cvfz67dugx4df0t93y96fnqx4uq7e8qvg
     encrypted_regex: '^(token|bootstraptoken|secret|secretboxencryptionsecret|secretboxEncryptionSecret|id|crt|key|ca|certificate-authority-data|client-certificate-data|client-key-data)$'
+
+  # talhelper cluster secrets (PKI, bootstrap tokens, encryption secret). These
+  # are the reused existing cluster secrets - never regenerated.
+  - path_regex: ^talsecret\.sops\.yaml$
+    age: age1jpjljdr54z2929pj587e2tl64cvfz67dugx4df0t93y96fnqx4uq7e8qvg
+    encrypted_regex: '^(token|bootstraptoken|secret|secretboxencryptionsecret|secretboxEncryptionSecret|id|crt|key|ca)$'

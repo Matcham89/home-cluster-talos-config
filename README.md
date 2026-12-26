@@ -38,7 +38,7 @@ Two documents are stored in 1Password (default vault `Talos-Admin`; override wit
 | 1Password Document Title | Purpose |
 |---|---|
 | `kubegit-talosconfig` | Admin Talos client credentials (connects `talosctl` and fetches `kubeconfig` from the cluster) |
-| `kubegit-secrets.yaml` | Cluster PKI & tokens (fetched into a temp directory by `make render` — never saved to Git) |
+| `kubegit-secrets.yaml` | Cluster PKI & tokens (fetched into a temp directory by `./cluster.sh render` — never saved to Git) |
 
 ### One-time upload to 1Password (from the machine holding the local files)
 
@@ -83,28 +83,28 @@ rm -f /tmp/talosctl /tmp/sha256sum.txt
 ```bash
 git clone https://github.com/Matcham89/home-cluster-talos-config.git
 cd home-cluster-talos-config
-make connect
+./cluster.sh connect
 ```
 
-`make connect` uses `op document get` to restore `~/.talos/config` (`0600`), verifies Talos API
-access across all three nodes via the shared VIP (`192.168.1.180`), pulls your admin `kubeconfig`
-(`https://192.168.1.180:6443`) into `~/.kube/config`, and runs `kubectl get nodes -o wide`.
+`./cluster.sh connect` uses `op document get` to restore `~/.talos/config` (`0600`), verifies Talos
+API access across all three nodes via the shared VIP (`192.168.1.180`), pulls your admin
+`kubeconfig` (`https://192.168.1.180:6443`) into `~/.kube/config`, and runs `kubectl get nodes -o wide`.
 
-*(If your documents are in another vault, run `make connect OP_VAULT="Homelab"`.)*
+*(If your documents are in another vault, run `OP_VAULT="Homelab" ./cluster.sh connect`.)*
 
 ---
 
 ## Rendering and applying config changes
 
-Only needed when modifying node settings or rebuilding a node. `make render` automatically pulls
-`kubegit-secrets.yaml` from 1Password via `op` into an ephemeral temp directory that is deleted
-immediately after rendering.
+Only needed when modifying node settings or rebuilding a node. `./cluster.sh render` automatically
+pulls `kubegit-secrets.yaml` from 1Password via `op` into an ephemeral temp directory that is
+deleted immediately after rendering.
 
 ```bash
 # 1. Edit patches/common.yaml or patches/control-0{1,2,3}.yaml
 # 2. Render & validate (pulls secrets.yaml via 1Password CLI automatically)
-make render
-make validate
+./cluster.sh render
+./cluster.sh validate
 
 # 3. Always dry-run against the live nodes before applying
 talosctl apply-config -e 192.168.1.180 -n 192.168.1.181 --file rendered/control-01.yaml --dry-run
@@ -115,7 +115,7 @@ talosctl apply-config -e 192.168.1.180 -n 192.168.1.183 --file rendered/control-
 #    talosctl etcd members -n 192.168.1.181
 
 # 5. Clean up local rendered files when done
-make clean
+./cluster.sh clean
 ```
 
 ---
@@ -139,20 +139,18 @@ Upgrade Kubernetes afterward via `talosctl upgrade-k8s --nodes 192.168.1.181 --t
 Run before every commit/push to guarantee no secrets are tracked:
 
 ```bash
-make check
+./cluster.sh check
 ```
 
 ## Repository layout
 
 ```
-README.md                   # Setup, 1Password CLI workflow, and operations guide
-Makefile                    # connect / render / validate / check / clean targets
-schematic.yaml              # Talos Image Factory 8-extension schematic
+README.md           # Setup, 1Password CLI workflow, and operations guide
+cluster.sh          # Plain bash helper (connect | render | validate | check | clean)
+schematic.yaml      # Talos Image Factory 8-extension schematic
 patches/
-  common.yaml               # Cluster-wide settings (Factory image, gVisor, schedulable CPs)
-  control-01.yaml           # control-01 static IP, VIP, MAC, disk wwid
-  control-02.yaml           # control-02 static IP, VIP, MAC, disk wwid
-  control-03.yaml           # control-03 static IP, VIP, MAC, disk wwid
-scripts/
-  check-no-secrets.sh       # Verifies zero secret files or key material are tracked
+  common.yaml       # Cluster-wide settings (Factory image, gVisor, schedulable CPs)
+  control-01.yaml   # control-01 static IP, VIP, MAC, disk wwid
+  control-02.yaml   # control-02 static IP, VIP, MAC, disk wwid
+  control-03.yaml   # control-03 static IP, VIP, MAC, disk wwid
 ```

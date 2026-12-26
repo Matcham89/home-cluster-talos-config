@@ -1,0 +1,14 @@
+# Talos Image Factory schematic
+# Schematic ID: e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244
+# Installer:    factory.talos.dev/metal-installer/e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244:v1.15.0
+customization:
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/cloudflared
+      - siderolabs/drbd
+      - siderolabs/gvisor
+      - siderolabs/gvisor-debug
+      - siderolabs/iscsi-tools
+      - siderolabs/mdadm
+      - siderolabs/util-linux-tools
+      - siderolabs/zfs

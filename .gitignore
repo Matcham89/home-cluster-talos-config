@@ -1,25 +1,25 @@
-# Decrypted output. Never commit these files.
-.decrypted/
-
-# Live machine-config captures used as the dry-run reference. These contain the
-# cluster PKI in plaintext - never commit them.
-ref/
-
-# talhelper-generated JSON schema (regenerate with `talhelper genschema`).
-talconfig.json
-
-# Plaintext talhelper secret. Only the SOPS-encrypted talsecret.sops.yaml is
-# committed; the plaintext form must never enter Git.
+# Cluster secrets and credentials — stored in 1Password ONLY, never in Git.
+secrets.yaml
+talosconfig
+kubeconfig
+*.kubeconfig
 talsecret.yaml
 talsecret.yml
-
-# SOPS/age private identities must never enter Git.
+*.sops.yaml
 keys.txt
 *.agekey
 
-# Editor and operating-system files.
+# Generated configs containing embedded cluster PKI/tokens — never in Git.
+controlplane.yaml
+worker.yaml
+rendered/
+clusterconfig/
+.decrypted/
+ref/
+backup-*/
+
+# Editor and OS files.
 .DS_Store
 .idea/
 .vscode/
 *~
-

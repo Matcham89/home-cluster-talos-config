@@ -1,52 +1,72 @@
-SOPS ?= sops
-SOPS_AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
-DECRYPTED_DIR ?= .decrypted
-TALHELPER ?= talhelper
+CLUSTER_NAME ?= kubegit
+ENDPOINT ?= https://192.168.1.180:6443
+# Live cluster OS version (Factory installer image tag).
+TALOS_VERSION ?= v1.15.0
+# Machine config schema version matching the live v1alpha1 config structure.
+CONFIG_SCHEMA_VERSION ?= v1.13
+K8S_VERSION ?= 1.38.0
+SCHEMATIC_ID ?= e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244
+INSTALL_IMAGE ?= factory.talos.dev/metal-installer/$(SCHEMATIC_ID):$(TALOS_VERSION)
 
-export SOPS_AGE_KEY_FILE
+# 1Password CLI defaults (override with OP_VAULT=... if using another vault).
+OP_VAULT ?= Private
+OP_TALOSCONFIG_DOC ?= kubegit-talosconfig
+OP_SECRETS_DOC ?= kubegit-secrets.yaml
 
-# Every committed SOPS file: the legacy/full configs under config/ plus the
-# talhelper cluster secret at the repo root.
-ENCRYPTED_FILES := $(wildcard config/*.sops.yaml) $(wildcard talsecret.sops.yaml)
-DECRYPTED_FILES := $(patsubst config/%.sops.yaml,$(DECRYPTED_DIR)/%.yaml,$(wildcard config/*.sops.yaml))
+# Optional local secrets path; if absent, `make render` fetches via 1Password CLI into a temp dir.
+SECRETS_FILE ?=
+RENDERED_DIR ?= rendered
 
-.PHONY: audit decrypt clean verify update-keys genconfig validate
+NODES := control-01 control-02 control-03
 
-audit:
-	@./scripts/audit-encryption.sh
+.PHONY: connect render validate check clean
 
-decrypt: $(DECRYPTED_FILES)
-	@echo "Decrypted files are in $(DECRYPTED_DIR)/"
+connect:
+	@umask 077; mkdir -p "$(HOME)/.talos"
+	op document get "$(OP_TALOSCONFIG_DOC)" --vault "$(OP_VAULT)" --out-file "$(HOME)/.talos/config" --force
+	talosctl -e 192.168.1.180 -n 192.168.1.181,192.168.1.182,192.168.1.183 version
+	talosctl kubeconfig --nodes 192.168.1.181 --force
+	kubectl get nodes -o wide
 
-$(DECRYPTED_DIR)/%.yaml: config/%.sops.yaml
-	@umask 077; mkdir -p $(DECRYPTED_DIR); \
-		$(SOPS) decrypt --output $@ $<; \
-		chmod 600 $@
-
-verify:
-	@$(MAKE) --no-print-directory audit
-	@for file in $(ENCRYPTED_FILES); do \
-		$(SOPS) decrypt "$$file" >/dev/null || exit 1; \
+render:
+	@umask 077; \
+	TMPDIR=$$(mktemp -d); \
+	trap 'rm -rf "$$TMPDIR"' EXIT; \
+	if [ -n "$(SECRETS_FILE)" ]; then \
+		SECRETS_PATH="$(SECRETS_FILE)"; \
+	elif [ -f secrets.yaml ]; then \
+		SECRETS_PATH="secrets.yaml"; \
+	else \
+		SECRETS_PATH="$$TMPDIR/secrets.yaml"; \
+		op document get "$(OP_SECRETS_DOC)" --vault "$(OP_VAULT)" --out-file "$$SECRETS_PATH" --force; \
+	fi; \
+	talosctl gen config "$(CLUSTER_NAME)" "$(ENDPOINT)" \
+		--with-secrets "$$SECRETS_PATH" \
+		--talos-version "$(CONFIG_SCHEMA_VERSION)" \
+		--kubernetes-version "$(K8S_VERSION)" \
+		--install-image "$(INSTALL_IMAGE)" \
+		--with-docs=false \
+		--with-examples=false \
+		--output "$$TMPDIR" --force; \
+	awk '/^---$$/{exit} {print}' "$$TMPDIR/controlplane.yaml" > "$$TMPDIR/base.yaml"; \
+	mkdir -p "$(RENDERED_DIR)"; \
+	for node in $(NODES); do \
+		talosctl machineconfig patch "$$TMPDIR/base.yaml" \
+			--patch '[{"op":"remove","path":"/machine/install/disk"},{"op":"remove","path":"/machine/nodeLabels"}]' \
+			--patch @patches/common.yaml \
+			--patch "@patches/$$node.yaml" \
+			-o "$(RENDERED_DIR)/$$node.yaml"; \
+		chmod 600 "$(RENDERED_DIR)/$$node.yaml"; \
 	done
-	@echo "All encrypted files decrypt successfully."
+	@echo "Rendered configs in $(RENDERED_DIR)/ (gitignored)."
 
-# Validate talconfig.yaml against the talhelper schema.
 validate:
-	@$(TALHELPER) validate talconfig talconfig.yaml
-
-# Render per-node Talos machine configs into ./clusterconfig (gitignored;
-# plaintext, contains secrets). talhelper reads talsecret.sops.yaml directly.
-genconfig:
-	@$(TALHELPER) genconfig
-	@echo "Per-node configs generated in ./clusterconfig/ (gitignored)."
-	@echo "ALWAYS dry-run before applying, e.g.:"
-	@echo "  TALOSCONFIG=$(DECRYPTED_DIR)/talosconfig.yaml talosctl apply-config \\"
-	@echo "    -e 192.168.1.180 -n <node-ip> --file clusterconfig/talos-homelab-<node>.yaml --dry-run"
-
-update-keys:
-	@for file in $(ENCRYPTED_FILES); do \
-		$(SOPS) updatekeys --yes "$$file" || exit 1; \
+	@for node in $(NODES); do \
+		talosctl validate --config "$(RENDERED_DIR)/$$node.yaml" --mode metal || exit 1; \
 	done
+
+check:
+	@./scripts/check-no-secrets.sh
 
 clean:
-	rm -rf $(DECRYPTED_DIR) clusterconfig talconfig.json
+	rm -rf "$(RENDERED_DIR)" controlplane.yaml worker.yaml

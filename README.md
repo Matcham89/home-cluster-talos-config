@@ -1,184 +1,152 @@
-# Home Cluster Talos Configuration
+# Home Cluster Talos Configuration (`kubegit`)
 
-Declarative [Talos Linux](https://www.talos.dev/) configuration for the
-`talos-homelab` cluster, managed with
-[talhelper](https://github.com/budimanjojo/talhelper). One `talconfig.yaml`
-defines the cluster plus all six nodes; secrets are stored encrypted with
-[SOPS](https://github.com/getsops/sops) and
-[age](https://github.com/FiloSottile/age). Git is the source of truth.
+Public, **secret-free** configuration for the 3-node bare-metal [Talos Linux](https://www.talos.dev/)
+Kubernetes cluster (`kubegit`).
 
-## Cluster facts
+All three nodes run as combined **control-plane + worker** nodes
+(`allowSchedulingOnControlPlanes: true`, zero taints, and
+`node.kubernetes.io/exclude-from-external-load-balancers` removed) behind the shared Layer-2 VIP
+**`192.168.1.180`**.
 
-| Node | Role | IP | hostname | install disk |
+> **Secrets live in 1Password only — never in Git.**
+> This repo intentionally contains **zero** PKI keys, certificates, `talosconfig`, `kubeconfig`, or
+> `secrets.yaml`. Everything is fetched on demand via the [1Password CLI (`op`)](https://developer.1password.com/docs/cli/).
+
+---
+
+## Cluster overview
+
+| Node | Static IP | Role | Disk (`wwid`) | NIC MAC (`enp1s0f0`) |
 |---|---|---|---|---|
-| control-01 | controlplane | 192.168.1.181 | control-01 | `/dev/sda` |
-| control-02 | controlplane | 192.168.1.182 | control-02 | `/dev/nvme0n1` |
-| control-03 | controlplane | 192.168.1.183 | control-03 | `/dev/nvme0n1` |
-| worker-01 | worker | 192.168.1.191 | worker-01 | `/dev/sda` |
-| worker-02 | worker | 192.168.1.192 | worker-02 | `/dev/sda` |
-| worker-03 | worker | 192.168.1.193 | worker-03 | `/dev/sda` |
+| `control-01` | `192.168.1.181` | control-plane + worker | `naa.50026b7784815864` (120 GB Kingston SATA) | `6c:4b:90:b3:0b:c7` |
+| `control-02` | `192.168.1.182` | control-plane + worker | `naa.50026b7783701bb5` (120 GB Kingston SATA) | `6c:4b:90:9a:a7:e0` |
+| `control-03` | `192.168.1.183` | control-plane + worker | `naa.502b2a201d1c1b1a` (120 GB Kingston SATA) | `6c:4b:90:9c:2c:8d` |
 
-- Talos **v1.12.2**, kubelet **v1.35.0**. Installer image pinned to the value
-  recorded live (`ghcr.io/siderolabs/installer:v1.11.5`).
-- Cluster endpoint / control-plane VIP: `https://192.168.1.180:6443`.
-- **All `talosctl` commands MUST use `-e 192.168.1.180`.** The per-node
-  endpoints `.181`–`.183` are not reachable from the admin laptop; only the
-  VIP (`.180`) works.
+- **Talos Linux:** `v1.15.0` (Linux `7.3.10-talos`, `containerd://2.3.9`)
+- **Kubernetes:** `v1.38.0`
+- **Shared API VIP:** `192.168.1.180` (`https://192.168.1.180:6443` for Kubernetes; also valid as a Talos API endpoint `-e 192.168.1.180`)
+- **Gateway / DNS:** `192.168.1.254`
+- **Factory schematic:** `e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244` (see [schematic.yaml](schematic.yaml))
+  - `siderolabs/cloudflared`, `siderolabs/drbd`, `siderolabs/gvisor`, `siderolabs/gvisor-debug`, `siderolabs/iscsi-tools`, `siderolabs/mdadm`, `siderolabs/util-linux-tools`, `siderolabs/zfs`
 
-> [!WARNING]
-> **The old full machine configs under `config/` are deprecated and DANGEROUS
-> to apply.** `config/controlplane.sops.yaml` is a stale single-node snapshot
-> of **control-03** and `config/worker.sops.yaml` is a stale snapshot of
-> **worker-03** (older kubelet, single hostname/IP). Applying either with
-> `talosctl apply-config` would rename the target node, change its IP, and
-> downgrade kubelet. **Never apply them.** They are retained only for the
-> cluster secrets/talosconfig they contain (see "Secrets" below) and as
-> historical reference. The source of truth is `talconfig.yaml` →
-> `talhelper genconfig`.
+---
+
+## Secrets in 1Password (`op` CLI)
+
+Two documents are stored in 1Password (default vault `Private`; override with `OP_VAULT=...`):
+
+| 1Password Document Title | Purpose |
+|---|---|
+| `kubegit-talosconfig` | Admin Talos client credentials (connects `talosctl` and fetches `kubeconfig` from the cluster) |
+| `kubegit-secrets.yaml` | Cluster PKI & tokens (fetched into a temp directory by `make render` — never saved to Git) |
+
+### One-time upload to 1Password (from the machine holding the local files)
+
+```bash
+op document create /Users/macbook/talos-config/talosconfig --title "kubegit-talosconfig" --vault Private
+op document create /Users/macbook/talos-config/secrets.yaml --title "kubegit-secrets.yaml" --vault Private
+```
+
+To replace an existing document later (e.g. after rotating certs), use `op document edit` instead of `create`.
+
+---
+
+## Connecting from a new laptop
+
+Your laptop must be able to reach `192.168.1.0/24` (same LAN or VPN) and have the 1Password app
+with **CLI integration** enabled.
+
+### 1. Install `op`, `talosctl` (`v1.15.0`), and `kubectl` (`v1.37+`)
+
+```bash
+brew install --cask 1password-cli
+brew install kubernetes-cli
+
+# macOS (Apple Silicon) — match cluster Talos version
+V=v1.15.0
+curl -fsSL -o /tmp/talosctl "https://github.com/siderolabs/talos/releases/download/$V/talosctl-darwin-arm64"
+curl -fsSL -o /tmp/sha256sum.txt "https://github.com/siderolabs/talos/releases/download/$V/sha256sum.txt"
+grep " talosctl-darwin-arm64$" /tmp/sha256sum.txt
+shasum -a 256 /tmp/talosctl
+install -m 755 /tmp/talosctl ~/.local/bin/talosctl
+rm -f /tmp/talosctl /tmp/sha256sum.txt
+```
+
+### 2. Clone this repo and connect
+
+```bash
+git clone https://github.com/Matcham89/home-cluster-talos-config.git
+cd home-cluster-talos-config
+make connect
+```
+
+`make connect` uses `op document get` to restore `~/.talos/config` (`0600`), verifies Talos API
+access across all three nodes via the shared VIP (`192.168.1.180`), pulls your admin `kubeconfig`
+(`https://192.168.1.180:6443`) into `~/.kube/config`, and runs `kubectl get nodes -o wide`.
+
+*(If your documents are in another vault, run `make connect OP_VAULT="Homelab"`.)*
+
+---
+
+## Rendering and applying config changes
+
+Only needed when modifying node settings or rebuilding a node. `make render` automatically pulls
+`kubegit-secrets.yaml` from 1Password via `op` into an ephemeral temp directory that is deleted
+immediately after rendering.
+
+```bash
+# 1. Edit patches/common.yaml or patches/control-0{1,2,3}.yaml
+# 2. Render & validate (pulls secrets.yaml via 1Password CLI automatically)
+make render
+make validate
+
+# 3. Always dry-run against the live nodes before applying
+talosctl apply-config -e 192.168.1.180 -n 192.168.1.181 --file rendered/control-01.yaml --dry-run
+talosctl apply-config -e 192.168.1.180 -n 192.168.1.182 --file rendered/control-02.yaml --dry-run
+talosctl apply-config -e 192.168.1.180 -n 192.168.1.183 --file rendered/control-03.yaml --dry-run
+
+# 4. Apply one node at a time, checking etcd quorum between nodes:
+#    talosctl etcd members -n 192.168.1.181
+
+# 5. Clean up local rendered files when done
+make clean
+```
+
+---
+
+## Upgrading Talos or extensions
+
+Roll **one node at a time** and verify etcd quorum between nodes (never pass `--wait=false`):
+
+```bash
+IMG="factory.talos.dev/metal-installer/e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244:v1.15.0"
+talosctl upgrade --nodes 192.168.1.181 --image "$IMG"
+talosctl etcd members --nodes 192.168.1.181
+```
+
+Upgrade Kubernetes afterward via `talosctl upgrade-k8s --nodes 192.168.1.181 --to <version>`.
+
+---
+
+## Pre-push secret check
+
+Run before every commit/push to guarantee no secrets are tracked:
+
+```bash
+make check
+```
 
 ## Repository layout
 
 ```
-talconfig.yaml          # Declarative cluster + all 6 nodes (source of truth)
-talsecret.sops.yaml     # SOPS-encrypted cluster secrets/PKI (reused, never regenerated)
+README.md                   # Setup, 1Password CLI workflow, and operations guide
+Makefile                    # connect / render / validate / check / clean targets
+schematic.yaml              # Talos Image Factory 8-extension schematic
 patches/
-  all.yaml              # Config applied to every node (features, discovery, kubelet, install image)
-  controlplane.yaml     # Control-plane-only apiServer settings
-  worker.yaml           # Worker-only sysctls (incl. user.max_user_namespaces)
-clusterconfig/          # talhelper genconfig output (gitignored; plaintext, contains secrets)
-ref/                    # Live machine-config captures used as dry-run reference (gitignored)
-config/                 # DEPRECATED legacy full configs + talosconfig/kubeconfig (SOPS)
-scripts/audit-encryption.sh
-Makefile
+  common.yaml               # Cluster-wide settings (Factory image, gVisor, schedulable CPs)
+  control-01.yaml           # control-01 static IP, VIP, MAC, disk wwid
+  control-02.yaml           # control-02 static IP, VIP, MAC, disk wwid
+  control-03.yaml           # control-03 static IP, VIP, MAC, disk wwid
+scripts/
+  check-no-secrets.sh       # Verifies zero secret files or key material are tracked
 ```
-
-## Prerequisites
-
-```bash
-brew install age sops yq talosctl kubectl
-# talhelper is not on the budimanjojo brew tap anymore; install the release binary:
-#   https://github.com/budimanjojo/talhelper/releases  (or `i.jpillora.com/budimanjojo/talhelper!`)
-talhelper --version   # tested with v3.1.11
-```
-
-Restore the age identity into `~/.config/sops/age/keys.txt` (from your password
-manager) and export it:
-
-```bash
-export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-age-keygen -y ~/.config/sops/age/keys.txt   # must match the recipient in .sops.yaml
-```
-
-Get a working `talosconfig` and `kubeconfig`:
-
-```bash
-make decrypt
-export TALOSCONFIG="$PWD/.decrypted/talosconfig.yaml"
-export KUBECONFIG="$PWD/.decrypted/kubeconfig.yaml"
-talosctl -e 192.168.1.180 -n 192.168.1.180 health
-kubectl get nodes
-```
-
-`make clean` removes the plaintext working copies when you are done.
-
-## Workflow: genconfig → verify → apply
-
-This is the only supported way to change node configuration. **Never skip the
-dry-run.**
-
-### 1. Edit the declarative config
-
-Change `talconfig.yaml` or a file under `patches/`, then validate and render:
-
-```bash
-make validate          # talhelper validate talconfig talconfig.yaml
-make genconfig         # talhelper genconfig -> ./clusterconfig/ (gitignored)
-```
-
-`talhelper` reads `talsecret.sops.yaml` directly (SOPS handled transparently),
-so the existing cluster PKI/secrets are reused — never regenerated.
-
-### 2. Verify with a dry-run against the live cluster (the gate)
-
-For **each** node, diff the generated config against what is live. Always use
-`-e 192.168.1.180`:
-
-```bash
-export TALOSCONFIG="$PWD/.decrypted/talosconfig.yaml"
-for n in control-01:181 control-02:182 control-03:183 \
-         worker-01:191 worker-02:192 worker-03:193; do
-  name="${n%%:*}"; ip="192.168.1.${n##*:}"
-  echo "### $name ($ip)"
-  talosctl apply-config -e 192.168.1.180 -n "$ip" \
-    --file "clusterconfig/talos-homelab-$name.yaml" --dry-run
-done
-```
-
-The diff MUST show **only the change you intended** — no hostname, IP, install
-disk, or version regressions. (talhelper renders the network section in the
-modern Talos multi-document format — `HostnameConfig` / `LinkConfig` /
-`ResolverConfig` / `Layer2VIPConfig` — so the diff will show the legacy
-`machine.network` block being replaced by those documents with identical
-values. That is a representation migration, not a regression.) If you see any
-unexpected content delta, **stop** and fix `talconfig.yaml`/patches before
-applying.
-
-### 3. Apply (only after a clean dry-run)
-
-Apply one node at a time, then verify health before moving on.
-
-- `machine.sysctls` changes apply **without a reboot** — use `--mode=no-reboot`
-  (or a targeted `talosctl patch mc`).
-- Anything touching `install`, disks, or that the dry-run flags as
-  "with a reboot" should be applied with care and on a maintenance window.
-
-```bash
-# sysctl-only change, no reboot:
-talosctl apply-config -e 192.168.1.180 -n 192.168.1.191 \
-  --file clusterconfig/talos-homelab-worker-01.yaml --mode=no-reboot
-
-# verify before continuing to the next node:
-talosctl -e 192.168.1.180 -n 192.168.1.180 health
-kubectl get nodes
-```
-
-To apply across nodes, `talhelper gencommand apply` / `talhelper gencommand
-upgrade` print the exact per-node commands — but still review each dry-run
-first, and add `--mode=no-reboot` for sysctl-only changes.
-
-## Secrets
-
-- `talsecret.sops.yaml` holds the cluster PKI, bootstrap/trustd tokens, cluster
-  id/secret, and the secretbox encryption secret. These were imported from the
-  existing live cluster (via `talhelper gensecret --from-configfile`), so the
-  running cluster's PKI is **reused, never regenerated** — regenerating it would
-  break the cluster.
-- `config/talosconfig.sops.yaml` is the admin client config (endpoint corrected
-  to `192.168.1.180`). `config/kubeconfig.sops.yaml` is the admin kubeconfig.
-- The private age identity lives at `~/.config/sops/age/keys.txt` and is never
-  committed. Back it up; anyone with it can recover all cluster credentials.
-
-Before every push:
-
-```bash
-git status
-make verify   # audits that all sensitive fields are ciphertext, then test-decrypts every SOPS file
-```
-
-`make verify` covers `config/*.sops.yaml` and `talsecret.sops.yaml`.
-
-## Add / revoke an age recipient (per-laptop keys)
-
-Using a separate key per laptop lets one lost device be revoked without
-rotating every other device's key.
-
-1. Generate `~/.config/sops/age/keys.txt` on the new laptop.
-2. Run `age-keygen -y ~/.config/sops/age/keys.txt` there to get its `age1...`
-   recipient.
-3. Add that recipient to the `age` value in `.sops.yaml` (both creation rules).
-4. On a machine that can already decrypt, run `make update-keys`.
-5. Commit the updated `.sops.yaml` and re-encrypted files.
-
-To revoke a laptop, remove its recipient and run `make update-keys`. If the
-private key may have been copied, also rotate the Talos/Kubernetes credentials —
-removing an age recipient cannot revoke ciphertext already downloaded.

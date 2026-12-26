@@ -1,0 +1,31 @@
+# control-02 | static IP: 192.168.1.182 | shared VIP: 192.168.1.180
+machine:
+  network:
+    hostname: control-02
+    nameservers:
+      - 192.168.1.254
+    interfaces:
+      - deviceSelector:
+          hardwareAddr: "6c:4b:90:9a:a7:e0"
+        dhcp: false
+        addresses:
+          - 192.168.1.182/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 192.168.1.254
+        vip:
+          ip: 192.168.1.180
+  certSANs:
+    - 192.168.1.182
+    - 192.168.1.180
+    - kube.cluster.kubegit.com
+  install:
+    # 120 GB KINGSTON SA400S3 (SATA) — wwid is stable across reboots.
+    diskSelector:
+      wwid: "naa.50026b7783701bb5"
+cluster:
+  apiServer:
+    certSANs:
+      - 192.168.1.182
+      - 192.168.1.180
+      - kube.cluster.kubegit.com

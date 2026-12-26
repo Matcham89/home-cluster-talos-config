@@ -1,0 +1,24 @@
+# Cluster-wide settings applied to all three combined control-plane + worker nodes.
+# Contains zero secrets.
+machine:
+  install:
+    # Talos Image Factory image matching schematic.yaml (8 system extensions).
+    # Per-node install.diskSelector (wwid) is set in patches/control-0*.yaml.
+    image: factory.talos.dev/metal-installer/e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244:v1.15.0
+    wipe: false
+    grubUseUKICmdline: true
+  files:
+    # Writable cgroups for nested gVisor (runsc) containers under containerd >= 2.1.
+    # Path must be under /var (Talos writeUserFiles rejects /etc/cri/conf.d).
+    - path: /var/cri/conf.d/20-cgroup-writable.toml
+      op: create
+      permissions: 0o644
+      content: |
+        [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc]
+          cgroup_writable = true
+  sysctls:
+    # Required by gVisor (runsc) user namespace sandbox creation.
+    user.max_user_namespaces: "65536"
+cluster:
+  # All three nodes serve as combined control-plane + worker nodes.
+  allowSchedulingOnControlPlanes: true

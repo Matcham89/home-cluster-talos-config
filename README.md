@@ -33,7 +33,7 @@ All three nodes run as combined **control-plane + worker** nodes
 
 ## Secrets in 1Password (`op` CLI)
 
-Two documents are stored in 1Password (default vault `Private`; override with `OP_VAULT=...`):
+Two documents are stored in 1Password (default vault `Talos-Admin`; override with `OP_VAULT=...`):
 
 | 1Password Document Title | Purpose |
 |---|---|
@@ -43,8 +43,14 @@ Two documents are stored in 1Password (default vault `Private`; override with `O
 ### One-time upload to 1Password (from the machine holding the local files)
 
 ```bash
-op document create /Users/macbook/talos-config/talosconfig --title "kubegit-talosconfig" --vault Private
-op document create /Users/macbook/talos-config/secrets.yaml --title "kubegit-secrets.yaml" --vault Private
+op vault create "Talos-Admin" --description "Root Talos & Kubernetes cluster admin PKI (human access only)"
+cd ~/talos-config
+op document create talosconfig \
+  --title kubegit-talosconfig \
+  --vault Talos-Admin
+op document create secrets.yaml \
+  --title kubegit-secrets.yaml \
+  --vault Talos-Admin
 ```
 
 To replace an existing document later (e.g. after rotating certs), use `op document edit` instead of `create`.

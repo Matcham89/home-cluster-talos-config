@@ -9,7 +9,7 @@ SCHEMATIC_ID ?= e6d8e3e3098b55a821befb71e64a987523c3b5361690595de245b0efb17df244
 INSTALL_IMAGE ?= factory.talos.dev/metal-installer/$(SCHEMATIC_ID):$(TALOS_VERSION)
 
 # 1Password CLI defaults (override with OP_VAULT=... if using another vault).
-OP_VAULT ?= Private
+OP_VAULT ?= Talos-Admin
 OP_TALOSCONFIG_DOC ?= kubegit-talosconfig
 OP_SECRETS_DOC ?= kubegit-secrets.yaml
 
